@@ -1,0 +1,12 @@
+[package]
+name = "threads"
+version = "0.1.0"
+edition = "2021"
+description = "Read, update and lint the threads ledger (~/.local/state/threads)"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[profile.release]
+strip = true
