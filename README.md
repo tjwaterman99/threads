@@ -43,6 +43,17 @@ threads lint                          # format checks; exit 1 on errors
 threads context                       # compact summary for an agent hook
 ```
 
+## Claude Code skill
+
+The repo is also a Claude Code plugin with one skill, `threads`: the file format, the commands and
+the rules an agent follows (match every ask to a thread, write before stopping, answer "what's
+open?" from the ledger).
+
+```
+/plugin marketplace add tjwaterman99/threads
+/plugin install threads@threads
+```
+
 ## Claude Code hook
 
 Load the open threads into every session (startup, resume, `/clear`, after compaction):

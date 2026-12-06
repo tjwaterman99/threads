@@ -1,0 +1,6 @@
+{
+  "name": "threads",
+  "description": "Keep several streams of work apart in one long-running session, with the threads ledger CLI.",
+  "author": { "name": "Tom Waterman" },
+  "keywords": ["threads", "ledger", "workflow"]
+}

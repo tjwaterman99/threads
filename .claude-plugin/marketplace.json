@@ -1,0 +1,11 @@
+{
+  "name": "threads",
+  "owner": { "name": "Tom Waterman" },
+  "plugins": [
+    {
+      "name": "threads",
+      "source": "./",
+      "description": "Keep several streams of work apart in one long-running session, with the threads ledger CLI."
+    }
+  ]
+}
