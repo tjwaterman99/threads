@@ -2,7 +2,7 @@
 //!
 //! The ledger is one Markdown file per thread in `$THREADS_DIR` (default
 //! `~/.local/state/threads`), in the shape described by
-//! `~/.claude/instructions/local-threads.md`: YAML-ish frontmatter (title, status,
+//! `skills/threads/SKILL.md`: YAML-ish frontmatter (title, status,
 //! ticket, updated, links) and the sections Goal, State, Next, Log.
 
 use chrono::{Local, NaiveDate};
@@ -385,47 +385,51 @@ fn cmd_ls(dir: &Path, all: bool) {
     }
 }
 
+/// Claude Code passes a hook's output on whole only when it is short, and otherwise sends the first
+/// 2 KB, so the summary stays under that.
+const CONTEXT_MAX_BYTES: usize = 1900;
+
 fn cmd_context(dir: &Path) {
     let threads = load_all(dir);
-    if threads.is_empty() {
-        return;
+    if !threads.is_empty() {
+        print!("{}", context_summary(&threads, dir, today()));
     }
-    let today = today();
-    let open: Vec<&Thread> = threads
-        .iter()
-        .filter(|t| !matches!(t.group(), Group::Done))
-        .collect();
-    let count = |g| open.iter().filter(|t| t.group() == g).count();
-    println!(
+}
+
+/// Counts, then the most recently updated open threads that fit in CONTEXT_MAX_BYTES.
+fn context_summary(threads: &[Thread], dir: &Path, today: NaiveDate) -> String {
+    let count = |g| threads.iter().filter(|t| t.group() == g).count();
+    let mut out = format!(
         "Threads ledger ({}): {} waiting on me, {} working, {} waiting on others, {} parked. \
-         Rules: ~/.claude/instructions/local-threads.md. Use `threads ls|show|status|log|done|lint`.",
+         Use `threads ls|show|status|log|done|lint`; the threads skill has the rules.\n\
+         Most recently updated:\n",
         dir.display(),
         count(Group::WaitingMe),
         count(Group::Working),
         count(Group::WaitingOther),
         count(Group::Parked)
     );
-    for g in [Group::WaitingMe, Group::Working, Group::WaitingOther, Group::Unknown] {
-        let mut ts: Vec<&&Thread> = open.iter().filter(|t| t.group() == g).collect();
-        if ts.is_empty() {
-            continue;
+    let mut open: Vec<&Thread> = threads
+        .iter()
+        .filter(|t| !matches!(t.group(), Group::Done | Group::Parked))
+        .collect();
+    open.sort_by_key(|t| std::cmp::Reverse(t.updated.clone()));
+    for (i, t) in open.iter().enumerate() {
+        let age = t.age_days(today).map(|d| format!("{d}d")).unwrap_or("?".into());
+        let line = format!(
+            "- {} [{}] ({age}): {}\n",
+            t.slug,
+            truncate(&t.status(), 30),
+            truncate(t.title.as_deref().unwrap_or(""), 60)
+        );
+        let more = format!("...and {} more: `threads ls`\n", open.len() - i);
+        if out.len() + line.len() + more.len() > CONTEXT_MAX_BYTES {
+            out.push_str(&more);
+            break;
         }
-        ts.sort_by_key(|t| std::cmp::Reverse(t.updated.clone()));
-        println!("{}:", g.label());
-        for t in ts {
-            let age = t.age_days(today).map(|d| format!("{d}d")).unwrap_or("?".into());
-            let extra = match g {
-                Group::WaitingOther | Group::Unknown => format!(" [{}]", t.status()),
-                _ => format!(" - next: {}", truncate(&t.next_line(), 90)),
-            };
-            println!(
-                "- {} ({age}): {}{}",
-                t.slug,
-                truncate(t.title.as_deref().unwrap_or(""), 60),
-                extra
-            );
-        }
+        out.push_str(&line);
     }
+    out
 }
 
 fn cmd_new(dir: &Path, slug: &str, title: &str, ticket: &str, goal: &str) -> Result<(), String> {
@@ -691,6 +695,21 @@ mod tests {
         let text = "---\ntitle: t\n---\n## Log\n- a\n\n## Extra\nx\n";
         let out = append_log(text, "2026-12-05", "b");
         assert!(out.contains("- a\n- 2026-12-05: b\n\n## Extra"));
+    }
+
+    #[test]
+    fn context_stays_short_and_shows_the_newest_first() {
+        let d = tmp();
+        for i in 1..=28 {
+            let text = SAMPLE.replace("2026-12-01\nlinks", &format!("2026-11-{i:02}\nlinks"))
+                .replace("A thing", &"long title ".repeat(6));
+            fs::write(d.join(format!("thread-number-{i:02}.md")), text).unwrap();
+        }
+        let out = context_summary(&load_all(&d), &d, NaiveDate::from_ymd_opt(2026, 12, 2).unwrap());
+        assert!(out.len() <= CONTEXT_MAX_BYTES, "{}", out.len());
+        assert!(out.contains("28 waiting on me"));
+        assert!(out.lines().nth(2).unwrap().contains("thread-number-28"), "{out}");
+        assert!(out.trim_end().ends_with("more: `threads ls`"), "{out}");
     }
 
     #[test]

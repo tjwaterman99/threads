@@ -40,7 +40,7 @@ threads log <slug> "decided X"        # appends to ## Log, bumps `updated`
 threads done <slug> "outcome"
 threads archive [--dry-run]           # done for 30+ days -> archive/ (with a same-named folder)
 threads lint                          # format checks; exit 1 on errors
-threads context                       # compact summary for an agent hook
+threads context                       # short summary (under 2 KB) for an agent hook
 ```
 
 ## Claude Code skill
