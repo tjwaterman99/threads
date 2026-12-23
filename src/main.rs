@@ -2,7 +2,7 @@
 //!
 //! The ledger is one Markdown file per thread in `$THREADS_DIR` (default
 //! `~/.local/state/threads`), in the shape described by
-//! `~/.claude/instructions/local-threads.md`: YAML-ish frontmatter (title, status,
+//! `skills/threads/SKILL.md`: YAML-ish frontmatter (title, status,
 //! ticket, updated, links) and the sections Goal, State, Next, Log.
 
 use chrono::{Local, NaiveDate};
